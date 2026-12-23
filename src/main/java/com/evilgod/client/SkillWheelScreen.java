@@ -11,16 +11,33 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
-/** วงล้อสกิลทรงกลม: ลากตรงกลางเพื่อย้าย, เอาเมาส์ไปชี้เพื่อเลือก, คลิกขวาเพื่อใช้ */
+/** วงล้อสกิลทรงกลม: มีอนิเมชันเปิด ไฮไลต์เมื่อชี้ คำอธิบายสกิล ลากตรงกลางเพื่อย้าย คลิกขวาเพื่อใช้ */
 public class SkillWheelScreen extends Screen {
-    private static final int RADIUS = 90;
-    private static final int INNER = 28;
-    private static int cx = -1;   // จำตำแหน่งไว้ระหว่างเปิด-ปิด
-    private static int cy = -1;
+    private static final int BASE_R = 96;
+    private static final int INNER = 34;
+    private static final double GAP = 0.035;
+    private static final int RIM = 0xFFE8B84A;
 
+    private static final String[] DESC = {
+            "เรียกดาบคู่ Sogetsu วงเวทย์แดง แล้วคลิกขวาเพื่อรับพลัง",
+            "เรียก Lucifer อมตะ ท้องฟ้าแดง และลบทุกอย่างรอบตัว",
+            "ปีก 4 ข้างด้านขวา ไม่รับดาเมจ ตีครั้งเดียวลบเป้าหมาย",
+            "ปีก 8 ข้าง หัวใจเป็น Ω∞ ค่าทุกอย่างเป็นอนันต์"
+    };
+    /** สีในและสีนอกของแต่ละสกิล (ARGB) */
+    private static final int[][] COLORS = {
+            {0xFF3A0610, 0xFFD0202A},
+            {0xFF3D1A00, 0xFFF08A1E},
+            {0xFF1E0A3D, 0xFF9A3BF0},
+            {0xFF3D3000, 0xFFFFD84A}
+    };
+
+    private static int cx = -1, cy = -1;
     private final SkillHandler.Skill[] skills = SkillHandler.Skill.values();
+    private final long openedAt = System.currentTimeMillis();
     private boolean dragging;
     private int hover = -1;
 
@@ -43,22 +60,37 @@ public class SkillWheelScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
-        g.fill(0, 0, width, height, 0x55000000);
+        if (cx < 0) {
+            cx = width / 2;
+            cy = height / 2;
+        }
+        float elapsed = System.currentTimeMillis() - openedAt;
+        float p = easeOutBack(Mth.clamp(elapsed / 260F, 0F, 1F));
+        float fade = Mth.clamp(elapsed / 150F, 0F, 1F);
+        g.fill(0, 0, width, height, ((int) (150 * fade)) << 24);
         hover = sectorAt(mx, my);
-        drawWheel(g);
+
+        drawWheel(g, p);
 
         int n = skills.length;
-        for (int i = 0; i < n; i++) {
-            double mid = Math.toRadians(-90 + (i + 0.5) * 360.0 / n);
-            int tx = (int) (cx + Math.cos(mid) * (RADIUS + INNER) / 2.0);
-            int ty = (int) (cy + Math.sin(mid) * (RADIUS + INNER) / 2.0);
-            g.drawCenteredString(font, skills[i].label, tx, ty - 4, i == hover ? 0xFFFFFFFF : 0xFFCCCCCC);
+        if (p > 0.6F) {
+            float rMid = (INNER + BASE_R) * 0.5F * p;
+            for (int i = 0; i < n; i++) {
+                double mid = -Math.PI / 2 + (i + 0.5) * 2 * Math.PI / n;
+                int tx = (int) (cx + Math.cos(mid) * rMid);
+                int ty = (int) (cy + Math.sin(mid) * rMid);
+                drawOutlined(g, skills[i].label, tx, ty - 4, i == hover ? 0xFFFFE8A0 : 0xFFFFFFFF);
+            }
+            drawOutlined(g, "ปีศาจ", cx, cy - 4, 0xFFFFD0D0);
         }
-        g.drawCenteredString(font, "ลาก", cx, cy - 4, 0xFFFFFFFF);
-        g.drawCenteredString(font, "คลิกขวาที่สกิลเพื่อใช้", width / 2, height - 20, 0xFFAAAAAA);
+
+        g.drawCenteredString(font, "ลากตรงกลางเพื่อย้ายวง · คลิกขวาที่สกิลเพื่อใช้", width / 2, 14, 0xFFBBBBBB);
+        if (hover >= 0 && p > 0.8F) {
+            drawDescription(g, DESC[hover]);
+        }
     }
 
-    private void drawWheel(GuiGraphics g) {
+    private void drawWheel(GuiGraphics g, float p) {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
@@ -68,41 +100,89 @@ public class SkillWheelScreen extends Screen {
 
         int n = skills.length;
         double step = 2 * Math.PI / n;
+        float outer = BASE_R * p;
+        float inner = INNER * p;
         for (int i = 0; i < n; i++) {
-            double a0 = Math.toRadians(-90) + i * step;
-            sector(b, m, RADIUS, a0, a0 + step, i == hover ? 0xCCFF2A2A : 0x88551018);
+            double a0 = -Math.PI / 2 + i * step + GAP;
+            double a1 = a0 + step - 2 * GAP;
+            boolean hv = i == hover;
+            float ro = outer + (hv ? 10F * p : 0F);
+            int cOut = hv ? brighten(COLORS[i][1]) : COLORS[i][1];
+            fan(b, m, a0, a1, inner, ro, COLORS[i][0], cOut);
         }
-        sector(b, m, INNER, 0, 2 * Math.PI, 0xDD1A0004);
+        // ขอบทอง
+        fan(b, m, -Math.PI, Math.PI, outer + 2F * p, outer + 4F * p, RIM, RIM);
+        // แกนกลาง
+        fan(b, m, -Math.PI, Math.PI, 0F, inner, 0xFF080006, 0xFF2A0410);
 
         Tesselator.getInstance().end();
         RenderSystem.disableBlend();
     }
 
-    private void sector(BufferBuilder b, Matrix4f m, double r, double a0, double a1, int argb) {
-        int a = (argb >>> 24) & 0xFF;
-        int rr = (argb >> 16) & 0xFF;
-        int gg = (argb >> 8) & 0xFF;
-        int bb = argb & 0xFF;
-        int segs = 16;
-        for (int s = 0; s < segs; s++) {
-            double t0 = a0 + (a1 - a0) * s / segs;
-            double t1 = a0 + (a1 - a0) * (s + 1) / segs;
-            b.vertex(m, cx, cy, 0).color(rr, gg, bb, a).endVertex();
-            b.vertex(m, (float) (cx + Math.cos(t0) * r), (float) (cy + Math.sin(t0) * r), 0)
-                    .color(rr, gg, bb, a).endVertex();
-            b.vertex(m, (float) (cx + Math.cos(t1) * r), (float) (cy + Math.sin(t1) * r), 0)
-                    .color(rr, gg, bb, a).endVertex();
+    /** ส่วนโค้งเป็นวงแหวนไล่สี: ด้านในสี cIn ด้านนอกสี cOut */
+    private static void fan(BufferBuilder b, Matrix4f m, double a0, double a1, float r0, float r1, int cIn, int cOut) {
+        int seg = 28;
+        for (int s = 0; s < seg; s++) {
+            double t0 = a0 + (a1 - a0) * s / seg;
+            double t1 = a0 + (a1 - a0) * (s + 1) / seg;
+            float i0x = (float) (cx + Math.cos(t0) * r0), i0y = (float) (cy + Math.sin(t0) * r0);
+            float i1x = (float) (cx + Math.cos(t1) * r0), i1y = (float) (cy + Math.sin(t1) * r0);
+            float o0x = (float) (cx + Math.cos(t0) * r1), o0y = (float) (cy + Math.sin(t0) * r1);
+            float o1x = (float) (cx + Math.cos(t1) * r1), o1y = (float) (cy + Math.sin(t1) * r1);
+            vtx(b, m, i0x, i0y, cIn);
+            vtx(b, m, o0x, o0y, cOut);
+            vtx(b, m, o1x, o1y, cOut);
+            vtx(b, m, i0x, i0y, cIn);
+            vtx(b, m, o1x, o1y, cOut);
+            vtx(b, m, i1x, i1y, cIn);
         }
     }
 
+    private static void vtx(BufferBuilder b, Matrix4f m, float x, float y, int argb) {
+        b.vertex(m, x, y, 0F).color((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, (argb >>> 24) & 0xFF).endVertex();
+    }
+
+    private static int brighten(int c) {
+        int a = c >>> 24;
+        int r = Math.min(255, ((c >> 16) & 0xFF) + 45);
+        int g = Math.min(255, ((c >> 8) & 0xFF) + 45);
+        int b = Math.min(255, (c & 0xFF) + 45);
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    private void drawOutlined(GuiGraphics g, String text, int x, int y, int color) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                if (dx != 0 || dy != 0) {
+                    g.drawCenteredString(font, text, x + dx, y + dy, 0xFF000000);
+                }
+            }
+        }
+        g.drawCenteredString(font, text, x, y, color);
+    }
+
+    private void drawDescription(GuiGraphics g, String text) {
+        int w = font.width(text) + 24;
+        int x0 = width / 2 - w / 2;
+        int y0 = height - 46;
+        g.fill(x0, y0, x0 + w, y0 + 24, 0xDD000000);
+        g.fill(x0, y0, x0 + w, y0 + 1, RIM);
+        g.drawCenteredString(font, text, width / 2, y0 + 8, 0xFFFFFFFF);
+    }
+
+    private static float easeOutBack(float x) {
+        float c1 = 1.70158F, c3 = c1 + 1F;
+        float d = x - 1F;
+        return 1F + c3 * d * d * d + c1 * d * d;
+    }
+
     private int sectorAt(double mx, double my) {
-        double dx = mx - cx;
-        double dy = my - cy;
+        double dx = mx - cx, dy = my - cy;
         double d = Math.hypot(dx, dy);
-        if (d < INNER || d > RADIUS) return -1;
-        double ang = Math.toDegrees(Math.atan2(dy, dx)) + 90;
-        if (ang < 0) ang += 360;
-        return (int) (ang / (360.0 / skills.length)) % skills.length;
+        if (d < INNER || d > BASE_R + 10) return -1;
+        double ang = Math.atan2(dy, dx) + Math.PI / 2;
+        if (ang < 0) ang += 2 * Math.PI;
+        return (int) (ang / (2 * Math.PI / skills.length)) % skills.length;
     }
 
     @Override

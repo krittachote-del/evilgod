@@ -15,7 +15,6 @@ public final class ClientSetup {
 
     public static void init(IEventBus modBus) {
         modBus.addListener(ClientSetup::onKeys);
-        modBus.addListener(ClientSetup::onLayerDefs);
         modBus.addListener(ClientSetup::onRenderers);
         modBus.addListener(ClientSetup::onAddLayers);
         modBus.addListener(ClientSetup::onOverlays);
@@ -24,12 +23,6 @@ public final class ClientSetup {
 
     private static void onKeys(RegisterKeyMappingsEvent e) {
         e.register(ClientEvents.OPEN_WHEEL);
-    }
-
-    private static void onLayerDefs(EntityRenderersEvent.RegisterLayerDefinitions e) {
-        e.registerLayerDefinition(WingsLayer.LAYER, WingsLayer::createLayer);
-        e.registerLayerDefinition(LuciferRenderer.LAYER, LuciferRenderer::createLayer);
-        e.registerLayerDefinition(SogetsuRenderer.LAYER, SogetsuRenderer::createLayer);
     }
 
     private static void onRenderers(EntityRenderersEvent.RegisterRenderers e) {
