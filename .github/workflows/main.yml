@@ -13,8 +13,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check Forge MDK files at repo root
+        run: |
+          missing=0
+          for f in build.gradle settings.gradle gradlew gradle/wrapper/gradle-wrapper.jar; do
+            if [ ! -f "$f" ]; then
+              echo "::error::ไม่พบ $f ที่รากของ repo ให้คัดลอกจาก Forge 1.20.1 MDK มาวางก่อน"
+              missing=1
+            fi
+          done
+          exit $missing
+
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
