@@ -51,14 +51,14 @@ public class LuciferEntity extends Monster {
     }
 
     private Player owner() {
-        return ownerId == null ? null : this.level.getPlayerByUUID(ownerId);
+        return ownerId == null ? null : this.level().getPlayerByUUID(ownerId);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (this.level.isClientSide) return;
-        ServerLevel sl = (ServerLevel) this.level;
+        if (this.level().isClientSide) return;
+        ServerLevel sl = (ServerLevel) this.level();
         Player owner = owner();
 
         if (owner != null) {

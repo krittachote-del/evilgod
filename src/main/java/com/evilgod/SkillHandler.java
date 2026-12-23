@@ -93,7 +93,7 @@ public final class SkillHandler {
 
     // ----- สกิล 1: Sogetsu -----
     private static void summonSogetsu(ServerPlayer p) {
-        ServerLevel sl = (ServerLevel) p.level;
+        ServerLevel sl = (ServerLevel) p.level();
         Vec3 base = p.position();
         Net.cutsceneNear(sl, base.x, base.y, base.z, 96,
                 new Net.Cutscene(CS_SOGETSU, base.x, base.y, base.z, 80));
@@ -121,7 +121,7 @@ public final class SkillHandler {
     /** คลิกขวารับพลังปีศาจและดาบคู่ */
     public static void claim(ServerPlayer p) {
         if (!DemonState.claimReady(p)) return;
-        ServerLevel sl = (ServerLevel) p.level;
+        ServerLevel sl = (ServerLevel) p.level();
         List<ItemEntity> mine = sl.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(64),
                 e -> e.getPersistentData().hasUUID("owner") && p.getUUID().equals(e.getPersistentData().getUUID("owner")));
         if (mine.isEmpty()) return;
@@ -144,7 +144,7 @@ public final class SkillHandler {
 
     // ----- สกิล 2: Lucifer -----
     private static void summonLucifer(ServerPlayer p) {
-        ServerLevel sl = (ServerLevel) p.level;
+        ServerLevel sl = (ServerLevel) p.level();
         Vec3 base = p.position();
         Net.cutsceneNear(sl, base.x, base.y, base.z, 160,
                 new Net.Cutscene(CS_SKY_RED, base.x, base.y, base.z, 220));
@@ -164,7 +164,7 @@ public final class SkillHandler {
     // ----- สกิล 3 และ 4: ครึ่งปีศาจ / เทพปีศาจ -----
     private static void applyForm(ServerPlayer p, int form, int cutscene, int duration) {
         DemonState.setForm(p, Math.max(DemonState.form(p), form));
-        ServerLevel sl = (ServerLevel) p.level;
+        ServerLevel sl = (ServerLevel) p.level();
         Net.cutsceneNear(sl, p.getX(), p.getY(), p.getZ(), 96,
                 new Net.Cutscene(cutscene, p.getX(), p.getY(), p.getZ(), duration));
         Net.syncTracking(p);
