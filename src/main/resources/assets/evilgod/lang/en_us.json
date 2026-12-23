@@ -1,7 +1,1 @@
-{
-  "item.evilgod.sogetsu_right": "Sogetsu (Right)",
-  "item.evilgod.sogetsu_left": "Sogetsu (Left)",
-  "entity.evilgod.lucifer": "Lucifer",
-  "key.evilgod.wheel": "Open Demon Wheel",
-  "key.categories.evilgod": "Evil God"
-}
+{"item.evilgod.sogetsu":"Sogetsu","key.evilgod.wheel":"เปิดวงล้อสกิลเทพปีศาจ","key.categories.evilgod":"Evil God"}
